@@ -30,7 +30,20 @@ initializeSocket(io);
 
 // Connect MongoDB
 connectDB();
+// HTTP Request Monitoring
+app.use((req, res, next) => {
+    const startTime = Date.now();
 
+    console.log(`➡️ ${req.method} ${req.originalUrl}`);
+
+    res.on("finish", () => {
+        console.log(
+            `⬅️ ${req.method} ${req.originalUrl} - ${res.statusCode} - ${Date.now() - startTime}ms`
+        );
+    });
+
+    next();
+});
 // Middleware
 app.use(cors({
     origin: [
