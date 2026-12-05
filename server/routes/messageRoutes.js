@@ -10,6 +10,7 @@ const {
     markDelivered,
     markSeen,
     deleteMessage,
+    reactToMessage,
 } = require("../controllers/messageController");
 
 // Send a message
@@ -26,4 +27,6 @@ router.patch("/seen/:messageId", protect, markSeen);
 
 // Delete messager
 router.delete("/:messageId", protect, deleteMessage);
+// React to a message
+router.patch("/react/:messageId", protect, reactToMessage);
 module.exports = router;

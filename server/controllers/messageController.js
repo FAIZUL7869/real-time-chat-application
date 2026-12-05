@@ -295,10 +295,107 @@ const deleteMessage = async (req, res) => {
         });
     }
 };
+
+// React to a message
+const reactToMessage = async (req, res) => {
+    try {
+        const { messageId } = req.params;
+        const { emoji } = req.body;
+        const userId = req.user._id.toString();
+
+        if (!emoji || typeof emoji !== "string") {
+            return res.status(400).json({
+                message: "A valid emoji is required",
+            });
+        }
+
+        if (emoji.length > 16) {
+            return res.status(400).json({
+                message: "Invalid emoji",
+            });
+        }
+
+        const message = await Message.findById(messageId);
+
+        if (!message) {
+            return res.status(404).json({
+                message: "Message not found",
+            });
+        }
+
+        // Only the sender or receiver can react
+        const isParticipant =
+            message.sender.toString() === userId ||
+            message.receiver.toString() === userId;
+
+        if (!isParticipant) {
+            return res.status(403).json({
+                message: "Not authorized to react to this message",
+            });
+        }
+
+        const existingReactionIndex = message.reactions.findIndex(
+            (reaction) => reaction.user.toString() === userId
+        );
+
+        if (existingReactionIndex !== -1) {
+            const existingReaction = message.reactions[existingReactionIndex];
+
+            // Selecting the same emoji removes the reaction
+            if (existingReaction.emoji === emoji) {
+                message.reactions.splice(existingReactionIndex, 1);
+            } else {
+                // Selecting another emoji changes the reaction
+                existingReaction.emoji = emoji;
+            }
+        } else {
+            // Add a new reaction
+            message.reactions.push({
+                user: req.user._id,
+                emoji,
+            });
+        }
+
+        await message.save();
+
+        // Notify both participants in real time
+        const io = getIO();
+
+        const participantIds = [
+            message.sender.toString(),
+            message.receiver.toString(),
+        ];
+
+        participantIds.forEach((participantId) => {
+            const socketId = getReceiverSocket(participantId);
+
+            if (socketId) {
+                io.to(socketId).emit("messageReactionUpdated", {
+                    messageId: message._id,
+                    reactions: message.reactions,
+                });
+            }
+        });
+
+        return res.status(200).json({
+            message: "Reaction updated successfully",
+            data: message,
+        });
+
+    } catch (error) {
+        console.error("Reaction error:", error);
+
+        return res.status(500).json({
+            message: error.message,
+        });
+    }
+};
+
 module.exports = {
     sendMessage,
     getMessages,
     markDelivered,
     markSeen,
     deleteMessage,
+    reactToMessage,
 };

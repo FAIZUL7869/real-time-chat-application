@@ -74,6 +74,7 @@ export default function Home() {
     const [selectedImage, setSelectedImage] = useState(null);
     const [selectedVideo, setSelectedVideo] = useState(null);
     const [showEmoji, setShowEmoji] = useState(false);
+    const [reactionPicker, setReactionPicker] = useState(null);
     const fileInputRef = useRef(null);
     const mediaRecorderRef = useRef(null);
     const audioChunksRef = useRef([]);
@@ -280,6 +281,15 @@ export default function Home() {
                 prev.filter((msg) => msg._id !== messageId)
             );
         });
+        socket.on("messageReactionUpdated", ({ messageId, reactions }) => {
+            setMessages((prev) =>
+                prev.map((msg) =>
+                    msg._id === messageId
+                        ? { ...msg, reactions }
+                        : msg
+                )
+            );
+        });
         // =========================
         // VOICE CALL LISTENERS
         // =========================
@@ -415,6 +425,7 @@ export default function Home() {
             socket.off("messageDelivered");
             socket.off("messageSeen");
             socket.off("messageDeleted");
+            socket.off("messageReactionUpdated");
             socket.off("incomingCall");
             socket.off("callUnavailable");
             socket.off("callCancelled");
@@ -888,6 +899,38 @@ export default function Home() {
 
         } catch (error) {
             console.log("Delete Error:", error);
+        }
+    };
+    const reactToMessage = async (messageId, emoji) => {
+        try {
+            const token = localStorage.getItem("token");
+
+            const res = await API.patch(
+                `/messages/react/${messageId}`,
+                { emoji },
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+            );
+
+            setMessages((prev) =>
+                prev.map((msg) =>
+                    msg._id === messageId
+                        ? {
+                            ...msg,
+                            reactions: res.data.data.reactions,
+                        }
+                        : msg
+                )
+            );
+
+            setReactionPicker(null);
+
+        } catch (error) {
+            console.error("Reaction Error:", error.response?.data || error);
+            alert("Could not add reaction. Please try again.");
         }
     };
     const startRecording = async () => {
@@ -1367,6 +1410,56 @@ export default function Home() {
                                             )}
 
                                             {msg.text && <p>{msg.text}</p>}
+                                            {/* MESSAGE REACTIONS */}
+                                            <div className="relative mt-2">
+
+                                                <button
+                                                    onClick={() =>
+                                                        setReactionPicker(
+                                                            reactionPicker === msg._id ? null : msg._id
+                                                        )
+                                                    }
+                                                    className="text-xs opacity-70 hover:opacity-100"
+                                                >
+                                                    😊 React
+                                                </button>
+
+                                                {reactionPicker === msg._id && (
+                                                    <div className="absolute bottom-7 left-0 z-50">
+                                                        <EmojiPicker
+                                                            onEmojiClick={(emojiData) =>
+                                                                reactToMessage(msg._id, emojiData.emoji)
+                                                            }
+                                                            height={350}
+                                                            width={300}
+                                                        />
+                                                    </div>
+                                                )}
+                                                {/* DISPLAY SAVED REACTIONS */}
+                                                {msg.reactions?.length > 0 && (
+                                                    <div className="flex flex-wrap gap-1 mt-2">
+
+                                                        {Object.entries(
+                                                            msg.reactions.reduce((acc, reaction) => {
+                                                                acc[reaction.emoji] = (acc[reaction.emoji] || 0) + 1;
+                                                                return acc;
+                                                            }, {})
+                                                        ).map(([emoji, count]) => (
+
+                                                            <button
+                                                                key={emoji}
+                                                                onClick={() => reactToMessage(msg._id, emoji)}
+                                                                className="bg-white/90 border rounded-full px-2 py-1 text-xs shadow-sm"
+                                                            >
+                                                                {emoji} {count}
+                                                            </button>
+
+                                                        ))}
+
+                                                    </div>
+                                                )}
+
+                                            </div>
                                             <p className="text-[10px] mt-1 opacity-70 text-right">
                                                 {new Date(msg.createdAt).toLocaleTimeString([], {
                                                     hour: "2-digit",
