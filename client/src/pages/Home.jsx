@@ -115,7 +115,14 @@ export default function Home() {
             },
         ],
     };
-    const currentUser = JSON.parse(localStorage.getItem("user"));
+    const [currentUser, setCurrentUser] = useState(() =>
+        JSON.parse(localStorage.getItem("user"))
+    );
+
+    const [profilePreview, setProfilePreview] = useState(null);
+    const [uploadingProfilePic, setUploadingProfilePic] = useState(false);
+
+    const profilePicInputRef = useRef(null);
     useEffect(() => {
         selectedUserRef.current = selectedUser;
     }, [selectedUser]);
@@ -290,6 +297,29 @@ export default function Home() {
                 )
             );
         });
+        // PROFILE PICTURE REAL-TIME UPDATE
+        socket.on("profileUpdated", ({ userId, profilePic }) => {
+            // Update our own profile
+            if (userId === user._id) {
+                setCurrentUser((prev) => {
+                    const updated = { ...prev, profilePic };
+                    localStorage.setItem("user", JSON.stringify(updated));
+                    return updated;
+                });
+            }
+
+            // Update the contacts list
+            setUsers((prev) =>
+                prev.map((u) =>
+                    u._id === userId ? { ...u, profilePic } : u
+                )
+            );
+
+            // Update the currently selected chat user
+            setSelectedUser((prev) =>
+                prev?._id === userId ? { ...prev, profilePic } : prev
+            );
+        });
         // =========================
         // VOICE CALL LISTENERS
         // =========================
@@ -426,6 +456,7 @@ export default function Home() {
             socket.off("messageSeen");
             socket.off("messageDeleted");
             socket.off("messageReactionUpdated");
+            socket.off("profileUpdated");
             socket.off("incomingCall");
             socket.off("callUnavailable");
             socket.off("callCancelled");
@@ -474,7 +505,60 @@ export default function Home() {
             console.log(error);
         }
     };
+    const handleProfilePicUpload = async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
 
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            alert("Only JPG, PNG and WEBP images are allowed");
+            event.target.value = "";
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            alert("Image size must be less than 5MB");
+            event.target.value = "";
+            return;
+        }
+
+        try {
+            setUploadingProfilePic(true);
+
+            const formData = new FormData();
+            formData.append("image", file);
+
+            const token = localStorage.getItem("token");
+
+            const res = await API.post("/auth/profile/picture", formData, {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    "Content-Type": "multipart/form-data",
+                },
+            });
+
+            const updatedUser = res.data.user;
+
+            setCurrentUser((prev) => {
+                const updated = { ...prev, ...updatedUser };
+                localStorage.setItem("user", JSON.stringify(updated));
+                return updated;
+            });
+
+            alert("Profile picture updated successfully!");
+        } catch (error) {
+            console.error("Profile picture upload error:", error);
+            alert(
+                error.response?.data?.message ||
+                "Failed to upload profile picture"
+            );
+        } finally {
+            setUploadingProfilePic(false);
+
+            if (profilePicInputRef.current) {
+                profilePicInputRef.current.value = "";
+            }
+        }
+    };
     const fetchMessages = async () => {
         console.log("📥 fetchMessages called");
         try {
@@ -1080,6 +1164,39 @@ export default function Home() {
     };
     return (
         <div className="h-screen bg-slate-100 flex">
+            {/* PROFILE PICTURE PREVIEW */}
+            {profilePreview && (
+                <div
+                    className="fixed inset-0 bg-black/80 flex items-center justify-center z-[200] p-4"
+                    onClick={() => setProfilePreview(null)}
+                >
+                    <button
+                        onClick={() => setProfilePreview(null)}
+                        className="absolute top-5 right-6 text-white text-3xl hover:text-gray-300"
+                        title="Close preview"
+                    >
+                        &times;
+                    </button>
+
+                    <div
+                        className="flex flex-col items-center"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <img
+                            src={
+                                profilePreview.profilePic ||
+                                `https://ui-avatars.com/api/?name=${encodeURIComponent(profilePreview.name || "User")}&size=512`
+                            }
+                            alt={profilePreview.name}
+                            className="max-w-[85vw] max-h-[75vh] object-contain rounded-xl shadow-2xl"
+                        />
+
+                        <p className="text-white text-lg font-semibold mt-4">
+                            {profilePreview.name}
+                        </p>
+                    </div>
+                </div>
+            )}
             {/* =========================
     INCOMING CALL POPUP
 ========================= */}
@@ -1204,7 +1321,44 @@ export default function Home() {
                         SoulMate Chat
                     </h1>
 
-                    <p className="text-gray-500 text-sm mt-1">
+                    <div className="flex items-center gap-3 mt-4">
+                        <img
+                            src={
+                                currentUser?.profilePic ||
+                                `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser?.name || "User")}`
+                            }
+                            alt="My profile"
+                            onClick={() => setProfilePreview(currentUser)}
+                            className="w-12 h-12 rounded-full object-cover cursor-pointer border"
+                        />
+
+                        <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-gray-800 truncate">
+                                {currentUser?.name}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                                My Profile
+                            </p>
+                        </div>
+
+                        <button
+                            onClick={() => profilePicInputRef.current?.click()}
+                            disabled={uploadingProfilePic}
+                            className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg disabled:opacity-50"
+                        >
+                            {uploadingProfilePic ? "Uploading..." : "Change"}
+                        </button>
+
+                        <input
+                            ref={profilePicInputRef}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            onChange={handleProfilePicUpload}
+                        />
+                    </div>
+
+                    <p className="text-gray-500 text-sm mt-4">
                         Chats
                     </p>
                 </div>
@@ -1235,7 +1389,11 @@ export default function Home() {
                                     `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}`
                                 }
                                 alt={user.name}
-                                className="w-12 h-12 rounded-full object-cover"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setProfilePreview(user);
+                                }}
+                                className="w-12 h-12 rounded-full object-cover cursor-pointer"
                             />
 
                             <div className="flex-1">
@@ -1270,28 +1428,44 @@ export default function Home() {
 
                 <div className="bg-white shadow p-5 flex items-center justify-between">
 
-                    <div>
-                        <h2 className="font-bold text-xl">
-                            {selectedUser ? selectedUser.name : "Select a user"}
-                        </h2>
 
+                    <div className="flex items-center gap-3">
                         {selectedUser && (
-                            <p
-                                className={`text-sm ${typingUser === selectedUser._id
-                                    ? "text-blue-600"
-                                    : onlineUsers.includes(selectedUser._id)
-                                        ? "text-green-600"
-                                        : "text-gray-500"
-                                    }`}
-                            >
-                                {typingUser === selectedUser._id
-                                    ? "Typing..."
-                                    : onlineUsers.includes(selectedUser._id)
-                                        ? "🟢 Online"
-                                        : formatLastSeen(selectedUser.lastSeen)}
-                            </p>
+                            <img
+                                src={
+                                    selectedUser.profilePic ||
+                                    `https://ui-avatars.com/api/?name=${encodeURIComponent(selectedUser.name)}`
+                                }
+                                alt={selectedUser.name}
+                                onClick={() => setProfilePreview(selectedUser)}
+                                className="w-12 h-12 rounded-full object-cover cursor-pointer border"
+                            />
                         )}
+
+                        <div>
+                            <h2 className="font-bold text-xl">
+                                {selectedUser ? selectedUser.name : "Select a user"}
+                            </h2>
+
+                            {selectedUser && (
+                                <p
+                                    className={`text-sm ${typingUser === selectedUser._id
+                                        ? "text-blue-600"
+                                        : onlineUsers.includes(selectedUser._id)
+                                            ? "text-green-600"
+                                            : "text-gray-500"
+                                        }`}
+                                >
+                                    {typingUser === selectedUser._id
+                                        ? "Typing..."
+                                        : onlineUsers.includes(selectedUser._id)
+                                            ? "🟢 Online"
+                                            : formatLastSeen(selectedUser.lastSeen)}
+                                </p>
+                            )}
+                        </div>
                     </div>
+
 
                     {selectedUser && callStatus === "idle" && (
                         <button
