@@ -35,6 +35,29 @@ const formatLastSeen = (date) => {
 
     return `Last seen ${lastSeen.toLocaleDateString()}`;
 };
+
+const formatMessageDate = (date) => {
+    const messageDate = new Date(date);
+    const today = new Date();
+
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+
+    if (messageDate.toDateString() === today.toDateString()) {
+        return "Today";
+    }
+
+    if (messageDate.toDateString() === yesterday.toDateString()) {
+        return "Yesterday";
+    }
+
+    return messageDate.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+    });
+};
+
 export default function Home() {
     const [menuOpen, setMenuOpen] = useState(null);
     const [users, setUsers] = useState([]);
@@ -1262,189 +1285,218 @@ export default function Home() {
                             No messages yet.
                         </p>
                     ) : (
-                        messages.map((msg) => (
-                            <div
-                                key={msg._id}
-                                className={`flex ${msg.sender === currentUser._id
-                                    ? "justify-end"
-                                    : "justify-start"
-                                    }`}
-                            >
-                                <div
-                                    onContextMenu={(e) => {
-                                        e.preventDefault();
-                                        setReplyMessage(msg);
-                                    }}
-                                    className={`max-w-[70%] px-4 py-2 rounded-2xl ${msg.sender === currentUser._id
-                                        ? "bg-blue-600 text-white"
-                                        : "bg-white shadow"
-                                        }`}
-                                >
-                                    {msg.replyTo && (
-                                        <div className="border-l-4 border-blue-400 bg-gray-100 text-black rounded p-2 mb-2">
-                                            <p className="text-xs font-semibold">
-                                                {msg.replyTo.sender?._id === currentUser._id
-                                                    ? "You"
-                                                    : msg.replyTo.sender?.name}
-                                            </p>
 
-                                            <p className="text-sm truncate">
-                                                {msg.replyTo.text
-                                                    ? msg.replyTo.text
-                                                    : msg.replyTo.image
-                                                        ? "📷 Image"
-                                                        : "🎤 Voice message"}
-                                            </p>
+                        messages.map((msg, index) => {
+                            const currentDate = new Date(msg.createdAt).toDateString();
+
+                            const previousDate =
+                                index > 0
+                                    ? new Date(messages[index - 1].createdAt).toDateString()
+                                    : null;
+
+                            const showDateSeparator = currentDate !== previousDate;
+
+                            return (
+                                <div key={msg._id}>
+                                    {showDateSeparator && (
+                                        <div className="flex justify-center my-4">
+                                            <span className="bg-gray-200 text-gray-600 text-xs font-medium px-4 py-1.5 rounded-full shadow-sm">
+                                                {formatMessageDate(msg.createdAt)}
+                                            </span>
                                         </div>
                                     )}
-                                    {msg.image && (
-                                        <img
-                                            src={msg.image}
-                                            alt="Shared"
-                                            className="w-56 rounded-lg mb-2"
-                                        />
-                                    )}
-                                    {msg.video && (
-                                        <video
-                                            controls
-                                            className="w-64 rounded-lg mb-2"
+
+                                    <div
+                                        className={`flex ${msg.sender === currentUser._id
+                                            ? "justify-end"
+                                            : "justify-start"
+                                            }`}
+                                    >
+
+
+                                        <div
+                                            onContextMenu={(e) => {
+                                                e.preventDefault();
+                                                setReplyMessage(msg);
+                                            }}
+                                            className={`max-w-[70%] px-4 py-2 rounded-2xl ${msg.sender === currentUser._id
+                                                ? "bg-blue-600 text-white"
+                                                : "bg-white shadow"
+                                                }`}
                                         >
-                                            <source src={msg.video} type="video/mp4" />
-                                            Your browser does not support the video tag.
-                                        </video>
-                                    )}
+                                            {msg.replyTo && (
+                                                <div className="border-l-4 border-blue-400 bg-gray-100 text-black rounded p-2 mb-2">
+                                                    <p className="text-xs font-semibold">
+                                                        {msg.replyTo.sender?._id === currentUser._id
+                                                            ? "You"
+                                                            : msg.replyTo.sender?.name}
+                                                    </p>
 
-                                    {msg.voice && (
-                                        <audio
-                                            controls
-                                            src={msg.voice}
-                                            className="w-64 mb-2"
-                                        />
-                                    )}
-
-                                    {msg.text && <p>{msg.text}</p>}
-                                    <p className="text-[10px] mt-1 opacity-70 text-right">
-                                        {new Date(msg.createdAt).toLocaleTimeString([], {
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                        })}
-                                    </p>
-                                    {msg.sender === currentUser._id && (
-                                        <>
-                                            <div className="text-xs mt-2 text-right">
-                                                {!msg.delivered ? (
-                                                    <span className="text-green-400">✓ Sent</span>
-                                                ) : !msg.seen ? (
-                                                    <span className="text-black">✓✓ Delivered</span>
-                                                ) : (
-                                                    <span className="text-violet-400">✓✓ Seen</span>
-                                                )}
-                                            </div>
-
-                                            <div className="relative mt-1">
-
-                                                <button
-                                                    onClick={() =>
-                                                        setMenuOpen(menuOpen === msg._id ? null : msg._id)
-                                                    }
-                                                    className="text-gray-400 hover:text-white text-lg"
+                                                    <p className="text-sm truncate">
+                                                        {msg.replyTo.text
+                                                            ? msg.replyTo.text
+                                                            : msg.replyTo.image
+                                                                ? "📷 Image"
+                                                                : "🎤 Voice message"}
+                                                    </p>
+                                                </div>
+                                            )}
+                                            {msg.image && (
+                                                <img
+                                                    src={msg.image}
+                                                    alt="Shared"
+                                                    className="w-56 rounded-lg mb-2"
+                                                />
+                                            )}
+                                            {msg.video && (
+                                                <video
+                                                    controls
+                                                    className="w-64 rounded-lg mb-2"
                                                 >
-                                                    ⋮
-                                                </button>
+                                                    <source src={msg.video} type="video/mp4" />
+                                                    Your browser does not support the video tag.
+                                                </video>
+                                            )}
 
-                                                {menuOpen === msg._id && (
-                                                    <div className="absolute right-0 mt-1 bg-white rounded-lg shadow-lg z-50 min-w-[150px]">
+                                            {msg.voice && (
+                                                <audio
+                                                    controls
+                                                    src={msg.voice}
+                                                    className="w-64 mb-2"
+                                                />
+                                            )}
+
+                                            {msg.text && <p>{msg.text}</p>}
+                                            <p className="text-[10px] mt-1 opacity-70 text-right">
+                                                {new Date(msg.createdAt).toLocaleTimeString([], {
+                                                    hour: "2-digit",
+                                                    minute: "2-digit",
+                                                })}
+                                            </p>
+                                            {msg.sender === currentUser._id && (
+                                                <>
+                                                    <div className="text-xs mt-2 text-right">
+                                                        {!msg.delivered ? (
+                                                            <span className="text-green-400">✓ Sent</span>
+                                                        ) : !msg.seen ? (
+                                                            <span className="text-black">✓✓ Delivered</span>
+                                                        ) : (
+                                                            <span className="text-violet-400">✓✓ Seen</span>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="relative mt-1">
 
                                                         <button
-                                                            onClick={() => {
-                                                                deleteMessage(msg._id);
-                                                                setMenuOpen(null);
-                                                            }}
-                                                            className="w-full text-left px-4 py-2 hover:bg-gray-100 text-red-600"
+                                                            onClick={() =>
+                                                                setMenuOpen(menuOpen === msg._id ? null : msg._id)
+                                                            }
+                                                            className="text-gray-400 hover:text-white text-lg"
                                                         >
-                                                            🗑️ Delete
+                                                            ⋮
                                                         </button>
 
-                                                    </div>
-                                                )}
+                                                        {menuOpen === msg._id && (
+                                                            <div className="absolute right-0 mt-1 bg-white rounded-lg shadow-lg z-50 min-w-[150px]">
 
-                                            </div>
-                                        </>
-                                    )}
+                                                                <button
+                                                                    onClick={() => {
+                                                                        deleteMessage(msg._id);
+                                                                        setMenuOpen(null);
+                                                                    }}
+                                                                    className="w-full text-left px-4 py-2 hover:bg-gray-100 text-red-600"
+                                                                >
+                                                                    🗑️ Delete
+                                                                </button>
+
+                                                            </div>
+                                                        )}
+
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
-                        ))
+                            );
+                        })
                     )}
                     <div ref={messagesEndRef}></div>
 
                 </div>
-                {(selectedImage || selectedVideo) && (
-                    <div className="bg-white border-t border-gray-200 px-5 py-3">
+                {
+                    (selectedImage || selectedVideo) && (
+                        <div className="bg-white border-t border-gray-200 px-5 py-3">
 
-                        <div className="relative inline-block">
+                            <div className="relative inline-block">
 
-                            {selectedImage ? (
-                                <img
-                                    src={URL.createObjectURL(selectedImage)}
-                                    alt="Preview"
-                                    className="w-48 h-48 object-cover rounded-xl shadow"
-                                />
-                            ) : (
-                                <video
-                                    controls
-                                    className="w-64 rounded-xl shadow"
-                                >
-                                    <source
-                                        src={URL.createObjectURL(selectedVideo)}
-                                        type={selectedVideo.type}
+                                {selectedImage ? (
+                                    <img
+                                        src={URL.createObjectURL(selectedImage)}
+                                        alt="Preview"
+                                        className="w-48 h-48 object-cover rounded-xl shadow"
                                     />
-                                </video>
-                            )}
+                                ) : (
+                                    <video
+                                        controls
+                                        className="w-64 rounded-xl shadow"
+                                    >
+                                        <source
+                                            src={URL.createObjectURL(selectedVideo)}
+                                            type={selectedVideo.type}
+                                        />
+                                    </video>
+                                )}
+
+                                <button
+                                    onClick={() => {
+                                        setSelectedImage(null);
+                                        setSelectedVideo(null);
+
+                                        if (fileInputRef.current) {
+                                            fileInputRef.current.value = "";
+                                        }
+                                    }}
+                                    className="absolute top-2 right-2 bg-black/70 hover:bg-red-600 text-white rounded-full w-8 h-8 flex items-center justify-center transition"
+                                >
+                                    ✕
+                                </button>
+
+                            </div>
+
+                            <p className="text-gray-500 text-sm mt-2">
+                                Ready to send
+                            </p>
+
+                        </div>
+                    )
+                }
+                {
+                    showEmoji && (
+                        <div className="absolute bottom-24 left-5 z-50">
+                            <EmojiPicker
+                                onEmojiClick={(emojiData) => {
+                                    setText((prev) => prev + emojiData.emoji);
+                                    setShowEmoji(false);
+                                }}
+                            />
+                        </div>
+                    )
+                }
+                {
+                    audioBlobUrl && (
+                        <div className="bg-gray-100 p-3 rounded-lg mx-4 mb-2 flex items-center gap-3">
+                            <audio controls src={audioBlobUrl} className="flex-1"></audio>
 
                             <button
-                                onClick={() => {
-                                    setSelectedImage(null);
-                                    setSelectedVideo(null);
-
-                                    if (fileInputRef.current) {
-                                        fileInputRef.current.value = "";
-                                    }
-                                }}
-                                className="absolute top-2 right-2 bg-black/70 hover:bg-red-600 text-white rounded-full w-8 h-8 flex items-center justify-center transition"
+                                onClick={() => setAudioBlobUrl(null)}
+                                className="text-red-500 font-bold"
                             >
                                 ✕
                             </button>
-
                         </div>
-
-                        <p className="text-gray-500 text-sm mt-2">
-                            Ready to send
-                        </p>
-
-                    </div>
-                )}
-                {showEmoji && (
-                    <div className="absolute bottom-24 left-5 z-50">
-                        <EmojiPicker
-                            onEmojiClick={(emojiData) => {
-                                setText((prev) => prev + emojiData.emoji);
-                                setShowEmoji(false);
-                            }}
-                        />
-                    </div>
-                )}
-                {audioBlobUrl && (
-                    <div className="bg-gray-100 p-3 rounded-lg mx-4 mb-2 flex items-center gap-3">
-                        <audio controls src={audioBlobUrl} className="flex-1"></audio>
-
-                        <button
-                            onClick={() => setAudioBlobUrl(null)}
-                            className="text-red-500 font-bold"
-                        >
-                            ✕
-                        </button>
-                    </div>
-                )}
+                    )
+                }
                 <div className="bg-white p-4 flex items-center gap-3 border-t shadow-sm">
                     <button
                         onClick={() => fileInputRef.current.click()}
