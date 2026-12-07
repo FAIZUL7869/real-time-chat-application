@@ -48,6 +48,7 @@ app.use((req, res, next) => {
 app.use(cors({
     origin: [
         "http://localhost:5174",
+        "http://localhost:5175",
         "http://192.168.1.6:5174",
         "https://soulmate-chat-seven.vercel.app",
         "https://soulmate-chat-git-voice-calling-faizul7869s-projects.vercel.app"
